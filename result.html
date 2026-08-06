@@ -13,6 +13,7 @@
             <h1>VTS</h1>
             <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
         </div>
+        <div id="message" class="message"></div>
         <div class="stats">
             <h2 style="margin-bottom:15px;">測驗統計</h2>
             <div class="stats-grid" id="statsGrid"></div>
@@ -23,6 +24,7 @@
         </table>
         <div class="button-group">
             <button class="btn" onclick="window.location.href='index.html'">返回主頁</button>
+            <button class="btn btn-primary" onclick="exportWrongAnswers()">匯出錯題</button>
         </div>
     </div>
 </div>
@@ -124,6 +126,95 @@ function buildResultRow(r, i) {
             <td class="pos-cell"><div class="answer-display">${posSpans(q.pos)}</div></td>
             <td class="meaning-cell"><div class="answer-display">${meaningSpans(q.meaning)}</div></td>
         </tr>`;
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 通知訊息
+// ════════════════════════════════════════════════════════════════════
+
+function showMessage(text) {
+    const el = document.getElementById('message');
+    if (!el) { alert(text); return; }
+    el.textContent = text;
+    el.className = 'message show';
+    setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 匯出錯題（.txt，格式與原題庫一致，可直接重新匯入 VTS）
+// ════════════════════════════════════════════════════════════════════
+
+function buildExportFilename() {
+    // 檔名採用「匯出當下」的裝置本地時間：YYMMDD_HHmmss.txt
+    const d    = new Date();
+    const pad  = n => String(n).padStart(2, '0');
+    const YY   = pad(d.getFullYear() % 100);
+    const MM   = pad(d.getMonth() + 1);
+    const DD   = pad(d.getDate());
+    const HH   = pad(d.getHours());
+    const mm   = pad(d.getMinutes());
+    const ss   = pad(d.getSeconds());
+    return `${YY}${MM}${DD}_${HH}${mm}${ss}.txt`;
+}
+
+function exportWrongAnswers() {
+    if (!RESULT_DATA || !RESULT_DATA.results) return;
+
+    const wrongs = RESULT_DATA.results.filter(r => !r.correct);
+    if (wrongs.length === 0) {
+        showMessage('本次測驗沒有錯題');
+        return;
+    }
+
+    // 依「原始題庫」分組，題庫名稱以字典序排列（與本次測驗出題/作答/答錯順序無關）
+    const groups = {};
+    wrongs.forEach(r => {
+        const q    = r.question;
+        const bank = q._bank || '未知題庫';
+        (groups[bank] = groups[bank] || []).push(q);
+    });
+    const bankNames = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    const lines = [];
+    bankNames.forEach((bank, gi) => {
+        // 每個題庫內部，依照題目在原始題庫檔案中的原始順序排列
+        const qs = groups[bank].slice().sort((a, b) => (a._idx ?? 0) - (b._idx ?? 0));
+
+        if (gi > 0) lines.push('');
+        lines.push(`# 原題庫：${bank}`); // 保留原題庫檔名資訊（此行不影響解析，匯入時會被忽略）
+
+        let lastVolume = null, lastLesson = null;
+        qs.forEach(q => {
+            const src   = (q._source || '').trim();
+            const parts = src ? src.split(' ') : [];
+            const volume = parts[0] || '';
+            const lesson = parts.length > 1 ? parts.slice(1).join(' ') : '';
+
+            // 還原大分類（volume）/ 偏旁課別（lesson）標頭行，維持與原題庫相同的格式
+            if (volume && volume !== lastVolume) {
+                lines.push(volume);
+                lastVolume = volume;
+                lastLesson = null;
+            }
+            if (lesson && lesson !== lastLesson) {
+                lines.push(lesson);
+                lastLesson = lesson;
+            }
+
+            lines.push(`${q.word}\t${q.pos}\t${q.meaning}`);
+        });
+    });
+
+    const content = lines.join('\n') + '\n';
+    const blob    = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url     = URL.createObjectURL(blob);
+    const a       = document.createElement('a');
+    a.href        = url;
+    a.download    = buildExportFilename();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 // ════════════════════════════════════════════════════════════════════

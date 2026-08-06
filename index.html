@@ -237,6 +237,8 @@ async function uploadBanks(event) {
         const text = await file.text();
         const name = file.name.replace(/\.txt$/i, '');
         const qs   = parseTxt(text);
+        // 標記原始題庫名稱與原始順序，供之後「匯出錯題」功能還原用
+        qs.forEach((q, i) => { q._bank = name; q._idx = i; });
         if (qs.length > 0) { STATE.banks[name] = qs; loaded++; }
     }
 

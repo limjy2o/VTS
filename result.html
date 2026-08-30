@@ -51,11 +51,12 @@ function renderResult(results, correctCount, totalTime) {
     const ss    = String(totalTime % 60).padStart(2, '0');
 
     document.getElementById('statsGrid').innerHTML = [
-        { value: total,                label: '總題數' },
-        { value: correctCount,         label: '答對' },
-        { value: total - correctCount, label: '答錯' },
-        { value: `${acc}%`,            label: '正確率' },
-        { value: `${mm}:${ss}`,        label: '答題時間' },
+        { value: total,                     label: '總題數' },
+        { value: correctCount,               label: '答對' },
+        { value: total - correctCount,       label: '答錯' },
+        { value: `${acc}%`,                  label: '正確率' },
+        { value: `${mm}:${ss}`,              label: '答題時間' },
+        { value: getDailyCompletedCount(),   label: '今日累計' },
     ].map(s => `
         <div class="stat-item">
             <div class="stat-value">${s.value}</div>

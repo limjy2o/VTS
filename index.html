@@ -10,7 +10,10 @@
 <div id="page-home">
     <div class="container">
         <div class="header">
-            <h1>VTS</h1>
+            <div style="display:flex;align-items:center;gap:20px;">
+                <h1>VTS</h1>
+                <span id="dailyStats" class="progress-info"></span>
+            </div>
             <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
         </div>
         <div id="message" class="message"></div>
@@ -387,6 +390,8 @@ loadBanksFromDB().then(banks => {
     STATE.banks = banks;
     renderBankList();
 });
+
+document.getElementById('dailyStats').textContent = `今日已完成 ${getDailyCompletedCount()} 題`;
 </script>
 </body>
 </html>

@@ -207,24 +207,32 @@ function submitQuiz() {
     const totalTime = Math.round((Date.now() - STATE.quizStartTime) / 1000);
     const cards     = document.getElementById('quizBody').querySelectorAll('.question-card');
     const results   = [];
-    let correctCount = 0;
+    let correctCount   = 0;
+    let attemptedCount = 0;
 
     qs.forEach((q, i) => {
         const card = cards[i];
         if (q.mode === 'A') {
             const userPosList     = Array.from(card.querySelectorAll('input[data-field="pos"]')).map(el => el.value.trim());
             const userMeaningList = Array.from(card.querySelectorAll('input[data-field="meaning"]')).map(el => el.value.trim());
-            const correct = checkAnswerA(q, userPosList, userMeaningList);
+            const correct   = checkAnswerA(q, userPosList, userMeaningList);
+            const attempted = userPosList.some(Boolean) || userMeaningList.some(Boolean);
             if (correct) correctCount++;
-            results.push({ mode: 'A', question: q, userPosList, userMeaningList, correct, source: q._source || '' });
+            if (attempted) attemptedCount++;
+            results.push({ mode: 'A', question: q, userPosList, userMeaningList, correct, attempted, source: q._source || '' });
         } else {
             const wordEl  = card.querySelector('input[data-field="word"]');
             const userWord = wordEl ? wordEl.value.trim() : '';
-            const correct  = q.word.trim().toLowerCase() === userWord.toLowerCase();
+            const correct   = q.word.trim().toLowerCase() === userWord.toLowerCase();
+            const attempted = userWord !== '';
             if (correct) correctCount++;
-            results.push({ mode: 'B', question: q, userWord, correct, source: q._source || '' });
+            if (attempted) attemptedCount++;
+            results.push({ mode: 'B', question: q, userWord, correct, attempted, source: q._source || '' });
         }
     });
+
+    // 只有「至少有填寫」的題目才算今日完成題數，全空白交卷的題目不算
+    addDailyCompletedCount(attemptedCount);
 
     sessionStorage.setItem('vts_result', JSON.stringify({ results, correctCount, totalTime }));
     sessionStorage.removeItem('vts_quiz');

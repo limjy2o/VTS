@@ -62,8 +62,8 @@
                 <div class="section-title">測驗模式</div>
                 <p style="margin-bottom:15px;font-weight:bold;">選擇測驗模式:</p>
                 <div class="radio-group">
-                    <label class="radio-label"><input type="radio" name="test_mode" value="A" checked> 中文解釋及詞性測驗</label>
-                    <label class="radio-label"><input type="radio" name="test_mode" value="B"> 拼字測驗</label>
+                    <label class="radio-label"><input type="radio" name="test_mode" value="A"> 中文解釋及詞性測驗</label>
+                    <label class="radio-label"><input type="radio" name="test_mode" value="B" checked> 拼字測驗</label>
                     <label class="radio-label"><input type="radio" name="test_mode" value="C"> 混合模式</label>
                 </div>
             </div>
@@ -186,10 +186,14 @@ function parseTxt(text) {
     const lines     = text.split(/\r?\n/);
     const questions = [];
     let volume = '', lesson = '', isMagazine = false, magMonth = '';
+    // 記錄「上一個非空白列是否為標題列」，用來判斷新的標題列該接在冊次之下（課次）
+    // 還是要另外開一個新的冊次；如此一來標題不再侷限於「x-x」等特定格式，任何名稱皆可辨識。
+    let prevWasHeader = false;
 
     for (const raw of lines) {
-        const line  = raw.trim();
+        const line = raw.trim();
         if (!line) continue;
+        if (line.startsWith('#')) continue; // 忽略註解列（例如匯出錯題時附加的原題庫標記）
 
         const parts = line.split('\t');
 
@@ -202,27 +206,34 @@ function parseTxt(text) {
                 word: parts[0].trim(), pos: parts[1].trim(), meaning: parts[2].trim(),
                 _source: src, _sourceResult: srcResult,
             });
+            prevWasHeader = false;
             continue;
         }
 
-        const vm1  = line.match(/^(\d+-\d+)/);
-        const vm3  = line.match(/^Level\s*(\d+)/i);
-        const vm2a = line.match(/^(\d+)月雜誌/);
-        const vm2b = line.match(/^([一二三四五六七八九十]+)月雜誌/);
-        const lm   = line.match(/(?<![A-Za-z])L(\d+)/);
-        const wm   = line.match(/\bW(\d+)\b/);
+        // ── 標題列（來源）辨識：支援任何名稱、任何格式 ──
+        // 已知的「課次」格式（L1、W2…）：不論前一列是否為標題，一律視為課次層級，維持所屬冊次不變
+        const lm = line.match(/(?<![A-Za-z])L(\d+)/);
+        const wm = line.match(/\bW(\d+)\b/);
 
-        if (vm1)  { volume = vm1[1];           lesson = ''; isMagazine = false; magMonth = ''; }
-        if (vm3)  { volume = 'Level' + vm3[1]; lesson = ''; isMagazine = false; magMonth = ''; }
-        if (vm2a) {
-            magMonth = String(parseInt(vm2a[1])).padStart(2, '0');
-            volume = vm2a[1] + '月雜誌'; lesson = ''; isMagazine = true;
-        } else if (vm2b) {
-            magMonth = String(MONTH_MAP[vm2b[1]] || 0).padStart(2, '0');
-            volume = vm2b[1] + '月雜誌'; lesson = ''; isMagazine = true;
+        if (lm || wm) {
+            lesson = lm ? 'L' + lm[1] : 'W' + wm[1];
+        } else if (prevWasHeader) {
+            // 緊接在上一個標題列之後（中間沒有題目資料）→ 視為同一冊次下的巢狀標題（課次），任何名稱皆可
+            lesson = line;
+        } else {
+            // 前面是題目資料列或檔案開頭 → 視為新的冊次標題，任何名稱、任何格式皆可（不再侷限於「x-x」）
+            volume = line;
+            lesson = '';
+            isMagazine = false;
+            magMonth = '';
+
+            // 「N月雜誌」格式：額外記錄月份，供結果頁排序/顯示使用（僅為加分辨識，不影響其他名稱的標題）
+            const vm2a = line.match(/^(\d+)月雜誌/);
+            const vm2b = line.match(/^([一二三四五六七八九十]+)月雜誌/);
+            if (vm2a)      { isMagazine = true; magMonth = String(parseInt(vm2a[1])).padStart(2, '0'); }
+            else if (vm2b) { isMagazine = true; magMonth = String(MONTH_MAP[vm2b[1]] || 0).padStart(2, '0'); }
         }
-        if (lm) lesson = 'L' + lm[1];
-        if (wm) lesson = 'W' + wm[1];
+        prevWasHeader = true;
     }
     return questions;
 }
@@ -355,7 +366,7 @@ function startQuiz() {
     if (!selected.length) { showMessage('請至少選擇一個題庫'); return; }
 
     const countMode = document.querySelector('input[name="count_mode"]:checked')?.value || '30';
-    const testMode  = document.querySelector('input[name="test_mode"]:checked')?.value  || 'A';
+    const testMode  = document.querySelector('input[name="test_mode"]:checked')?.value  || 'B';
 
     let all = [];
     for (const n of selected) if (STATE.banks[n]) all = all.concat(STATE.banks[n]);

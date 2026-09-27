@@ -182,7 +182,6 @@ function exportWrongAnswers() {
         const qs = groups[bank].slice().sort((a, b) => (a._idx ?? 0) - (b._idx ?? 0));
 
         if (gi > 0) lines.push('');
-        lines.push(`# 原題庫：${bank}`); // 保留原題庫檔名資訊（此行不影響解析，匯入時會被忽略）
 
         let lastVolume = null, lastLesson = null;
         qs.forEach(q => {

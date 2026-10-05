@@ -36,6 +36,9 @@ if (!QUIZ_DATA || !QUIZ_DATA.questions || !QUIZ_DATA.questions.length) {
 const STATE = {
     quizQuestions: QUIZ_DATA ? QUIZ_DATA.questions : [],
     quizStartTime: QUIZ_DATA ? QUIZ_DATA.startTime  : Date.now(),
+    banks:         QUIZ_DATA ? (QUIZ_DATA.banks || []) : [],
+    testMode:      QUIZ_DATA ? QUIZ_DATA.testMode : null,
+    submitting:    false,
 };
 
 // ════════════════════════════════════════════════════════════════════
@@ -202,7 +205,10 @@ document.addEventListener('keydown', function (e) {
 // 提交 & 批改
 // ════════════════════════════════════════════════════════════════════
 
-function submitQuiz() {
+async function submitQuiz() {
+    if (STATE.submitting) return;   // 防止連點 / Enter 重複提交造成重複紀錄
+    STATE.submitting = true;
+
     const qs        = STATE.quizQuestions;
     const totalTime = Math.round((Date.now() - STATE.quizStartTime) / 1000);
     const cards     = document.getElementById('quizBody').querySelectorAll('.question-card');
@@ -233,6 +239,24 @@ function submitQuiz() {
 
     // 只有「至少有填寫」的題目才算今日完成題數，全空白交卷的題目不算
     addDailyCompletedCount(attemptedCount);
+
+    // 歷史紀錄：至少有填寫一題才記錄；寫入失敗不影響進入結果頁
+    if (attemptedCount > 0) {
+        const banks = STATE.banks.length
+            ? STATE.banks
+            : [...new Set(qs.map(q => q._bank).filter(Boolean))];
+        const modes = new Set(qs.map(q => q.mode));
+        await addHistoryRecord({
+            ts: Date.now(),
+            banks,
+            testMode: STATE.testMode || (modes.size === 1 ? [...modes][0] : 'C'),
+            total: qs.length,
+            correctCount,
+            attemptedCount,
+            totalTime,
+            results,
+        });
+    }
 
     sessionStorage.setItem('vts_result', JSON.stringify({ results, correctCount, totalTime }));
     sessionStorage.removeItem('vts_quiz');

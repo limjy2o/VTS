@@ -14,7 +14,10 @@
                 <h1>VTS</h1>
                 <span id="dailyStats" class="progress-info"></span>
             </div>
-            <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+            <div class="header-actions">
+                <button class="theme-toggle" onclick="window.location.href='history.html'">歷史紀錄</button>
+                <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+            </div>
         </div>
         <div id="message" class="message"></div>
 
@@ -81,29 +84,16 @@
 // 儲存層：IndexedDB（主要）＋ localStorage（備援，雙重寫入）
 // ════════════════════════════════════════════════════════════════════
 
-const DB_NAME  = 'vts_db';
-const DB_STORE = 'banks';
-const DB_KEY   = 'all';
-const LS_KEY   = 'vts_banks';
-let _db = null;
-
-function openDB() {
-    return new Promise((resolve, reject) => {
-        if (_db) { resolve(_db); return; }
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = e => e.target.result.createObjectStore(DB_STORE);
-        req.onsuccess       = e => { _db = e.target.result; resolve(_db); };
-        req.onerror         = e => reject(e.target.error);
-        req.onblocked       = () => reject(new Error('IndexedDB blocked'));
-    });
-}
+// （DB_NAME / openDB / BANK_STORE 由 common.js 提供）
+const DB_KEY = 'all';
+const LS_KEY = 'vts_banks';
 
 function idbSave(banks) {
     return new Promise(async (resolve) => {
         try {
             const db = await openDB();
-            const tx = db.transaction(DB_STORE, 'readwrite');
-            tx.objectStore(DB_STORE).put(banks, DB_KEY);
+            const tx = db.transaction(BANK_STORE, 'readwrite');
+            tx.objectStore(BANK_STORE).put(banks, DB_KEY);
             tx.oncomplete = () => resolve(true);
             tx.onerror    = e => { console.warn('[IDB] save error', e.target.error); resolve(false); };
         } catch (e) { console.warn('[IDB] save failed', e); resolve(false); }
@@ -114,8 +104,8 @@ function idbLoad() {
     return new Promise(async (resolve) => {
         try {
             const db  = await openDB();
-            const tx  = db.transaction(DB_STORE, 'readonly');
-            const req = tx.objectStore(DB_STORE).get(DB_KEY);
+            const tx  = db.transaction(BANK_STORE, 'readonly');
+            const req = tx.objectStore(BANK_STORE).get(DB_KEY);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror   = () => { console.warn('[IDB] load error'); resolve(null); };
         } catch (e) { console.warn('[IDB] load failed', e); resolve(null); }
@@ -193,7 +183,6 @@ function parseTxt(text) {
     for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
-        if (line.startsWith('#')) continue; // 忽略註解列（例如匯出錯題時附加的原題庫標記）
 
         const parts = line.split('\t');
 
@@ -216,7 +205,8 @@ function parseTxt(text) {
         const wm = line.match(/\bW(\d+)\b/);
 
         if (lm || wm) {
-            lesson = lm ? 'L' + lm[1] : 'W' + wm[1];
+            // 保留整行原始文字（若格式後面還有加字，例如「L1 補充」，不會被裁掉）
+            lesson = line;
         } else if (prevWasHeader) {
             // 緊接在上一個標題列之後（中間沒有題目資料）→ 視為同一冊次下的巢狀標題（課次），任何名稱皆可
             lesson = line;
@@ -389,6 +379,8 @@ function startQuiz() {
     sessionStorage.setItem('vts_quiz', JSON.stringify({
         questions: quizQuestions,
         startTime: Date.now(),
+        banks:     selected,
+        testMode,
     }));
     window.location.href = 'quiz.html';
 }

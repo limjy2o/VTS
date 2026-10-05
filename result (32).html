@@ -15,7 +15,8 @@
         </div>
         <div id="message" class="message"></div>
         <div class="stats">
-            <h2 style="margin-bottom:15px;">測驗統計</h2>
+            <h2 id="statsTitle" style="margin-bottom:5px;">測驗統計</h2>
+            <p id="statsMeta" class="progress-info" style="margin-bottom:10px;"></p>
             <div class="stats-grid" id="statsGrid"></div>
         </div>
         <h2 class="result-section-title">詳細結果</h2>
@@ -23,6 +24,7 @@
             <tbody id="resultBody"></tbody>
         </table>
         <div class="button-group">
+            <button class="btn" id="backHistoryBtn" style="display:none;" onclick="window.location.href='history.html'">返回歷史紀錄</button>
             <button class="btn" onclick="window.location.href='index.html'">返回主頁</button>
             <button class="btn btn-primary" onclick="exportWrongAnswers()">匯出錯題</button>
         </div>
@@ -35,8 +37,10 @@
 // 讀取測驗結果（由 quiz.html 透過 sessionStorage 傳入）
 // ════════════════════════════════════════════════════════════════════
 
-const RESULT_DATA = JSON.parse(sessionStorage.getItem('vts_result') || 'null');
-if (!RESULT_DATA) {
+// 帶有 ?history=編號 時，改從歷史紀錄載入；否則沿用 sessionStorage
+const HISTORY_ID = new URLSearchParams(window.location.search).get('history');
+let RESULT_DATA  = HISTORY_ID ? null : JSON.parse(sessionStorage.getItem('vts_result') || 'null');
+if (!RESULT_DATA && !HISTORY_ID) {
     window.location.href = 'index.html';
 }
 
@@ -44,7 +48,7 @@ if (!RESULT_DATA) {
 // 渲染結果頁
 // ════════════════════════════════════════════════════════════════════
 
-function renderResult(results, correctCount, totalTime) {
+function renderResult(results, correctCount, totalTime, lastStat) {
     const total = results.length;
     const acc   = total > 0 ? (correctCount / total * 100).toFixed(1) : '0.0';
     const mm    = Math.floor(totalTime / 60);
@@ -56,7 +60,7 @@ function renderResult(results, correctCount, totalTime) {
         { value: total - correctCount,       label: '答錯' },
         { value: `${acc}%`,                  label: '正確率' },
         { value: `${mm}:${ss}`,              label: '答題時間' },
-        { value: getDailyCompletedCount(),   label: '今日累計' },
+        lastStat || { value: getDailyCompletedCount(), label: '今日累計' },
     ].map(s => `
         <div class="stat-item">
             <div class="stat-value">${s.value}</div>
@@ -221,7 +225,22 @@ function exportWrongAnswers() {
 // 初始化
 // ════════════════════════════════════════════════════════════════════
 
-if (RESULT_DATA) {
+/** 從歷史紀錄載入並顯示（今日累計改成顯示該次測驗日期） */
+async function loadHistoryDetail(id) {
+    const rec = await getHistory(id);
+    if (!rec) { window.location.href = 'history.html'; return; }
+
+    RESULT_DATA = { results: rec.results, correctCount: rec.correctCount, totalTime: rec.totalTime };
+    document.getElementById('backHistoryBtn').style.display = '';
+    document.getElementById('statsTitle').textContent = `測驗統計　${rec.id}`;
+    document.getElementById('statsMeta').textContent  = `範圍：${(rec.banks || []).join('、') || '未知'}`;
+    renderResult(rec.results, rec.correctCount, rec.totalTime,
+        { value: formatDateTime(rec.ts).slice(0, 10), label: '測驗日期' });
+}
+
+if (HISTORY_ID) {
+    loadHistoryDetail(HISTORY_ID);
+} else if (RESULT_DATA) {
     renderResult(RESULT_DATA.results, RESULT_DATA.correctCount, RESULT_DATA.totalTime);
     sessionStorage.removeItem('vts_result');
 }

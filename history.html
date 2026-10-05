@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VTS</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="page-history">
+    <div class="container">
+        <div class="header">
+            <h1>歷史紀錄</h1>
+            <div class="header-actions">
+                <button class="theme-toggle" onclick="window.location.href='index.html'">返回主頁</button>
+                <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+            </div>
+        </div>
+        <div id="message" class="message"></div>
+
+        <div class="history-toolbar">
+            <span id="historyCount" class="progress-info"></span>
+            <button id="clearAllBtn" class="btn btn-danger" style="display:none;">清除全部</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+    </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+// 歷史紀錄頁：列出所有已記錄的測驗（新 → 舊）
+// ════════════════════════════════════════════════════════════════════
+
+const MODE_LABELS = { A: '中文解釋及詞性', B: '拼字', C: '混合' };
+
+function showMessage(text) {
+    const el = document.getElementById('message');
+    el.textContent = text;
+    el.className = 'message show';
+    setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+/** 建立元素的小工具（一律用 textContent，不用 innerHTML，避免跳脫問題） */
+function el(tag, className, text) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+
+function buildHistoryItem(rec) {
+    const total = rec.total || (rec.results ? rec.results.length : 0);
+    const acc   = total > 0 ? (rec.correctCount / total * 100).toFixed(1) : '0.0';
+    const mm    = Math.floor(rec.totalTime / 60);
+    const ss    = String(rec.totalTime % 60).padStart(2, '0');
+
+    const item = el('div', 'history-item');
+
+    // ── 左側資訊 ──
+    const info  = el('div', 'history-info');
+    const title = el('div', 'history-title');
+    title.appendChild(el('span', 'history-name', rec.id));
+    title.appendChild(el('span', 'history-time', formatDateTime(rec.ts)));
+    info.appendChild(title);
+
+    const range = el('div', 'history-meta', `範圍：${(rec.banks || []).join('、') || '未知'}`);
+    info.appendChild(range);
+
+    const meta = el('div', 'history-meta');
+    [
+        `模式：${MODE_LABELS[rec.testMode] || '未知'}`,
+        `題數：${total}`,
+        `答對：${rec.correctCount}`,
+        `正確率：${acc}%`,
+        `用時：${mm}:${ss}`,
+    ].forEach((t, i) => {
+        if (i > 0) meta.appendChild(el('span', 'sep', '|'));
+        meta.appendChild(document.createTextNode(t));
+    });
+    info.appendChild(meta);
+
+    // ── 右側按鈕（用 addEventListener 綁定，避免 Safari 的 innerHTML 事件問題）──
+    const actions   = el('div', 'history-actions');
+    const detailBtn = el('button', 'btn', '查看詳情');
+    detailBtn.addEventListener('click', () => {
+        window.location.href = 'result.html?history=' + encodeURIComponent(rec.id);
+    });
+    const delBtn = el('button', 'btn btn-danger', '刪除');
+    delBtn.addEventListener('click', () => removeRecord(rec.id));
+    actions.appendChild(detailBtn);
+    actions.appendChild(delBtn);
+
+    item.appendChild(info);
+    item.appendChild(actions);
+    return item;
+}
+
+async function renderHistory() {
+    const records = await getAllHistory();
+    const listEl  = document.getElementById('historyList');
+    listEl.innerHTML = '';
+
+    document.getElementById('historyCount').textContent = records.length ? `共 ${records.length} 筆紀錄` : '';
+    document.getElementById('clearAllBtn').style.display = records.length ? '' : 'none';
+
+    if (!records.length) {
+        listEl.appendChild(el('div', 'history-empty', '尚無歷史紀錄'));
+        return;
+    }
+    records.forEach(rec => listEl.appendChild(buildHistoryItem(rec)));
+}
+
+async function removeRecord(id) {
+    if (!confirm(`確定要刪除紀錄 ${id} 嗎？`)) return;
+    const ok = await deleteHistory(id);
+    showMessage(ok ? `已刪除 ${id}` : '刪除失敗');
+    renderHistory();
+}
+
+document.getElementById('clearAllBtn').addEventListener('click', async () => {
+    if (!confirm('確定要清除全部歷史紀錄嗎？此動作無法復原。')) return;
+    const ok = await clearHistory();
+    showMessage(ok ? '已清除全部歷史紀錄' : '清除失敗');
+    renderHistory();
+});
+
+// 從結果頁按「上一頁」回來時（bfcache），重新載入以反映最新資料
+window.addEventListener('pageshow', e => { if (e.persisted) renderHistory(); });
+
+renderHistory();
+</script>
+</body>
+</html>

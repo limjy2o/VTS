@@ -18,6 +18,12 @@
         </div>
         <div id="message" class="message"></div>
 
+        <div class="history-export">
+            <label for="exportDate">匯出錯題日期</label>
+            <input type="date" id="exportDate" class="date-input">
+            <button id="exportBtn" class="btn btn-primary">匯出該日錯題</button>
+        </div>
+
         <div class="history-toolbar">
             <span id="historyCount" class="progress-info"></span>
             <button id="clearAllBtn" class="btn btn-danger" style="display:none;">清除全部</button>
@@ -124,6 +130,40 @@ document.getElementById('clearAllBtn').addEventListener('click', async () => {
     showMessage(ok ? '已清除全部歷史紀錄' : '清除失敗');
     renderHistory();
 });
+
+// ── 匯出選取日期的所有錯題 ──
+// 同一天內同一題若在多次測驗中答錯，只匯出一次（以 題庫+原始順序 判斷）
+function questionKey(q) {
+    return (q._bank != null && q._idx != null)
+        ? `${q._bank}|${q._idx}`
+        : `${q.word}|${q.pos}|${q.meaning}`;
+}
+
+document.getElementById('exportBtn').addEventListener('click', async () => {
+    const date = document.getElementById('exportDate').value;   // YYYY-MM-DD（本機日期）
+    if (!date) { showMessage('請先選擇日期'); return; }
+
+    const records = (await getAllHistory()).filter(r => formatDateTime(r.ts).slice(0, 10) === date);
+    if (!records.length) { showMessage(`${date} 沒有測驗紀錄`); return; }
+
+    const seen = new Set();
+    const wrongs = [];
+    records.forEach(rec => (rec.results || []).forEach(r => {
+        if (r.correct) return;
+        const k = questionKey(r.question);
+        if (seen.has(k)) return;
+        seen.add(k);
+        wrongs.push(r.question);
+    }));
+    if (!wrongs.length) { showMessage(`${date} 沒有錯題`); return; }
+
+    const [y, m, d] = date.split('-');
+    downloadTextFile(`${y.slice(2)}${m}${d}_錯題.txt`, buildWrongAnswersText(wrongs));
+    showMessage(`已匯出 ${date} 的 ${wrongs.length} 題錯題（來自 ${records.length} 次測驗）`);
+});
+
+// 日期預設為今天（本機時間）
+document.getElementById('exportDate').value = formatDateTime(Date.now()).slice(0, 10);
 
 // 從結果頁按「上一頁」回來時（bfcache），重新載入以反映最新資料
 window.addEventListener('pageshow', e => { if (e.persisted) renderHistory(); });

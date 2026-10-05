@@ -190,3 +190,61 @@ async function clearHistory() {
         });
     } catch (e) { console.warn('[History] clear failed', e); return false; }
 }
+
+// ════════════════════════════════════════════════════════════════════
+// 匯出錯題（結果頁與歷史紀錄頁共用）
+// ════════════════════════════════════════════════════════════════════
+
+/** 把錯題（question 物件陣列）轉成可重新匯入的題庫文字格式 */
+function buildWrongAnswersText(questions) {
+    // 依「原始題庫」分組，題庫名稱以字典序排列（與本次測驗出題/作答/答錯順序無關）
+    const groups = {};
+    questions.forEach(q => {
+        const bank = q._bank || '未知題庫';
+        (groups[bank] = groups[bank] || []).push(q);
+    });
+    const bankNames = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    const lines = [];
+    bankNames.forEach((bank, gi) => {
+        // 每個題庫內部，依照題目在原始題庫檔案中的原始順序排列
+        const qs = groups[bank].slice().sort((a, b) => (a._idx ?? 0) - (b._idx ?? 0));
+
+        if (gi > 0) lines.push('');
+
+        let lastVolume = null, lastLesson = null;
+        qs.forEach(q => {
+            const src   = (q._source || '').trim();
+            const parts = src ? src.split(' ') : [];
+            const volume = parts[0] || '';
+            const lesson = parts.length > 1 ? parts.slice(1).join(' ') : '';
+
+            // 還原大分類（volume）/ 偏旁課別（lesson）標頭行，維持與原題庫相同的格式
+            if (volume && volume !== lastVolume) {
+                lines.push(volume);
+                lastVolume = volume;
+                lastLesson = null;
+            }
+            if (lesson && lesson !== lastLesson) {
+                lines.push(lesson);
+                lastLesson = lesson;
+            }
+
+            lines.push(`${q.word}\t${q.pos}\t${q.meaning}`);
+        });
+    });
+    return lines.join('\n') + '\n';
+}
+
+/** 觸發瀏覽器下載純文字檔 */
+function downloadTextFile(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}

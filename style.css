@@ -354,3 +354,25 @@ body {
     background: var(--section);
     border: 1px solid var(--border);
 }
+
+#page-history .header h1 { font-weight: normal; }
+
+.history-export {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--section);
+    border: 1px solid var(--border);
+    padding: 15px 20px;
+    margin-bottom: 20px;
+}
+.history-export label { font-weight: bold; }
+.history-export .date-input {
+    padding: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 1rem;
+    font-family: inherit;
+}

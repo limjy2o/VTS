@@ -47,9 +47,21 @@ const STATE = {
 
 function renderQuiz() {
     const qs = STATE.quizQuestions;
-    document.getElementById('quizProgressInfo').textContent = `共 ${qs.length} 題`;
     document.getElementById('quizBody').innerHTML = qs.map((q, i) => buildQuestionCard(q, i)).join('');
+    updateQuizProgress();
 }
+
+/** 頂端進度：已填寫（至少有一格有內容）的題數 / 總題數 */
+function updateQuizProgress() {
+    let filled = 0;
+    document.querySelectorAll('#quizBody .question-card').forEach(card => {
+        if (Array.from(card.querySelectorAll('input.input-field')).some(el => el.value.trim() !== '')) filled++;
+    });
+    document.getElementById('quizProgressInfo').textContent =
+        `已填 ${filled} / ${STATE.quizQuestions.length} 題`;
+}
+
+document.getElementById('quizBody').addEventListener('input', updateQuizProgress);
 
 function buildQuestionCard(q, i) {
     const srcLabel = (q._source || '').trim();

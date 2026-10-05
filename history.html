@@ -13,13 +13,13 @@
             <h1>歷史紀錄</h1>
             <div class="header-actions">
                 <button class="theme-toggle" onclick="window.location.href='index.html'">返回主頁</button>
-                <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+                <button class="theme-toggle" onclick="toggleTheme()">切換主題</button>
             </div>
         </div>
         <div id="message" class="message"></div>
 
         <div class="history-export">
-            <label for="exportDate">匯出錯題日期</label>
+            <label for="exportDate">匯出日期</label>
             <input type="date" id="exportDate" class="date-input">
             <button id="exportBtn" class="btn btn-primary">匯出該日錯題</button>
         </div>
@@ -76,15 +76,17 @@ function buildHistoryItem(rec) {
     const meta = el('div', 'history-meta');
     [
         `模式：${MODE_LABELS[rec.testMode] || '未知'}`,
-        `題數：${total}`,
-        `答對：${rec.correctCount}`,
-        `正確率：${acc}%`,
         `用時：${mm}:${ss}`,
     ].forEach((t, i) => {
         if (i > 0) meta.appendChild(el('span', 'sep', '|'));
         meta.appendChild(document.createTextNode(t));
     });
     info.appendChild(meta);
+
+    // ── 中間：正確率（放大）＋ 答對 / 總題數 ──
+    const score = el('div', 'history-score');
+    score.appendChild(el('div', 'history-acc', `${acc}%`));
+    score.appendChild(el('div', 'history-frac', `${rec.correctCount} / ${total} 題`));
 
     // ── 右側按鈕（用 addEventListener 綁定，避免 Safari 的 innerHTML 事件問題）──
     const actions   = el('div', 'history-actions');
@@ -98,6 +100,7 @@ function buildHistoryItem(rec) {
     actions.appendChild(delBtn);
 
     item.appendChild(info);
+    item.appendChild(score);
     item.appendChild(actions);
     return item;
 }

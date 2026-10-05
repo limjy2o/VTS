@@ -10,22 +10,22 @@
 <div id="page-home">
     <div class="container">
         <div class="header">
-            <div style="display:flex;align-items:center;gap:20px;">
+            <div class="header-left">
                 <h1>VTS</h1>
                 <span id="dailyStats" class="progress-info"></span>
             </div>
             <div class="header-actions">
                 <button class="theme-toggle" onclick="window.location.href='history.html'">歷史紀錄</button>
-                <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+                <button class="theme-toggle" onclick="toggleTheme()">切換主題</button>
             </div>
         </div>
         <div id="message" class="message"></div>
 
         <div class="section">
-            <div class="section-title">題庫管理</div>
+            <div class="section-title">題庫</div>
             <div class="upload-area" onclick="document.getElementById('fileInput').click()">
-                <p style="margin-bottom:10px;">點擊上傳題庫檔案</p>
-                <p style="font-size:0.9rem;opacity:0.7;">支援 .txt 格式（Tab 分隔：單字、詞性、中文解釋）</p>
+                <span class="upload-main">＋ 上傳題庫檔案</span>
+                <span class="upload-hint">支援 .txt（Tab 分隔：單字、詞性、中文解釋）</span>
                 <input type="file" id="fileInput" accept=".txt" multiple onchange="uploadBanks(event)">
             </div>
             <div id="bankList"></div>
@@ -33,10 +33,7 @@
 
         <div id="quizSetup" style="display:none;">
             <div class="section">
-                <div class="section-title">題庫選擇</div>
-                <p style="margin-bottom:15px;font-weight:bold;">選擇要使用的題庫:</p>
-                <div class="checkbox-group" id="bankCheckboxGroup"></div>
-                <p style="margin-top:20px;margin-bottom:15px;font-weight:bold;">題數選擇:</p>
+                <div class="section-title">題數選擇</div>
                 <div class="radio-group">
                     <label class="radio-label">
                         <input type="radio" name="count_mode" value="30" checked
@@ -256,10 +253,12 @@ function renderBankList() {
     const names   = Object.keys(STATE.banks);
     const listEl  = document.getElementById('bankList');
     const setupEl = document.getElementById('quizSetup');
-    const cbGroup = document.getElementById('bankCheckboxGroup');
+
+    // 重新渲染前先記住已勾選的題庫，上傳 / 刪除後不會被清掉
+    const prevSelected = new Set(getSelectedBankNames());
 
     if (names.length === 0) {
-        listEl.innerHTML = '<p style="text-align:center;padding:20px;opacity:0.7;">尚未上傳任何題庫</p>';
+        listEl.innerHTML = '<p class="bank-empty">尚未上傳任何題庫</p>';
         setupEl.style.display = 'none';
         return;
     }
@@ -267,27 +266,40 @@ function renderBankList() {
     const container = document.createElement('div');
     container.className = 'bank-list';
     names.forEach(name => {
-        const item  = document.createElement('div');
+        const item = document.createElement('div');
         item.className = 'bank-item';
-        const label = document.createElement('span');
-        label.textContent = `${name} (${STATE.banks[name].length} 題)`;
-        const btn   = document.createElement('button');
+
+        // 勾選 + 名稱 + 題數（整列可點）
+        const label = document.createElement('label');
+        label.className = 'bank-check';
+        const cb = document.createElement('input');
+        cb.type  = 'checkbox';
+        cb.name  = 'bank';
+        cb.value = name;
+        cb.checked = prevSelected.has(name);
+        cb.addEventListener('change', () => onBankCheckChange(cb));
+        const nameEl = document.createElement('span');
+        nameEl.className   = 'bank-name';
+        nameEl.textContent = name;
+        const countEl = document.createElement('span');
+        countEl.className   = 'bank-count';
+        countEl.textContent = `${STATE.banks[name].length} 題`;
+        label.appendChild(cb);
+        label.appendChild(nameEl);
+        label.appendChild(countEl);
+        item.classList.toggle('selected', cb.checked);
+
+        const btn = document.createElement('button');
         btn.className   = 'btn btn-danger';
         btn.textContent = '刪除';
         btn.addEventListener('click', () => deleteBank(name));
+
         item.appendChild(label);
         item.appendChild(btn);
         container.appendChild(item);
     });
     listEl.innerHTML = '';
     listEl.appendChild(container);
-
-    cbGroup.innerHTML = names.map(name => `
-        <label class="checkbox-label">
-            <input type="checkbox" name="bank" value="${h(name)}" onchange="onBankCheckChange(this)">
-            ${h(name)} (${STATE.banks[name].length} 題)
-        </label>`
-    ).join('');
 
     setupEl.style.display = 'block';
     toggleCustomInput();
@@ -303,7 +315,7 @@ async function deleteBank(name) {
 }
 
 function onBankCheckChange(cb) {
-    cb.closest('.checkbox-label').classList.toggle('selected', cb.checked);
+    cb.closest('.bank-item').classList.toggle('selected', cb.checked);
     updateQuestionCount();
 }
 

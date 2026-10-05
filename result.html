@@ -11,7 +11,7 @@
     <div class="container">
         <div class="header">
             <h1>VTS</h1>
-            <button class="theme-toggle" onclick="toggleTheme()">切換深色/淺色模式</button>
+            <button class="theme-toggle" onclick="toggleTheme()">切換主題</button>
         </div>
         <div id="message" class="message"></div>
         <div class="stats">
@@ -19,10 +19,26 @@
             <p id="statsMeta" class="progress-info" style="margin-bottom:10px;"></p>
             <div class="stats-grid" id="statsGrid"></div>
         </div>
-        <h2 class="result-section-title">詳細結果</h2>
-        <table class="result-table">
-            <tbody id="resultBody"></tbody>
-        </table>
+        <div class="result-toolbar">
+            <h2 class="result-section-title">詳細結果</h2>
+            <div class="seg">
+                <button class="seg-btn active" id="filterAll" onclick="setResultFilter(false)">全部</button>
+                <button class="seg-btn" id="filterWrong" onclick="setResultFilter(true)">錯題</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="result-table" id="resultTable">
+                <thead>
+                    <tr>
+                        <th class="th-num">題號</th>
+                        <th>單字</th>
+                        <th>詞性</th>
+                        <th>中文解釋</th>
+                    </tr>
+                </thead>
+                <tbody id="resultBody"></tbody>
+            </table>
+        </div>
         <div class="button-group">
             <button class="btn" id="backHistoryBtn" style="display:none;" onclick="window.location.href='history.html'">返回歷史紀錄</button>
             <button class="btn" onclick="window.location.href='index.html'">返回主頁</button>
@@ -98,26 +114,28 @@ function buildResultRow(r, i) {
         userPosCell     = `<div class="answer-display">${
             r.userPosList?.length
                 ? r.userPosList.map((p, j) =>
-                    `${j > 0 ? '<span class="separator">&amp;</span>' : ''}<span>${h(p || '(未填寫)')}</span>`
+                    `${j > 0 ? '<span class="separator">&amp;</span>' : ''}<span${p ? '' : ' class="empty"'}>${h(p || '(未填寫)')}</span>`
                   ).join('')
-                : '<span>(未填寫)</span>'
+                : '<span class="empty">(未填寫)</span>'
         }</div>`;
         userMeaningCell = `<div class="answer-display">${
             r.userMeaningList?.length
                 ? r.userMeaningList.map((m, j) =>
-                    `${j > 0 ? '<span class="separator">、</span>' : ''}<span>${h(m || '(未填寫)')}</span>`
+                    `${j > 0 ? '<span class="separator">、</span>' : ''}<span${m ? '' : ' class="empty"'}>${h(m || '(未填寫)')}</span>`
                   ).join('')
-                : '<span>(未填寫)</span>'
+                : '<span class="empty">(未填寫)</span>'
         }</div>`;
     } else {
-        userWordCell    = `<span class="word-display">${h(r.userWord || '(未填寫)')}</span>`;
+        userWordCell    = r.userWord
+            ? `<span class="word-display">${h(r.userWord)}</span>`
+            : `<div class="answer-display"><span class="empty">(未填寫)</span></div>`;
         userPosCell     = `<div class="answer-display">${posSpans(q.pos)}</div>`;
         userMeaningCell = `<div class="answer-display">${meaningSpans(q.meaning)}</div>`;
     }
 
     return `
-        <tr class="user-answer-row">
-            <td class="question-num" rowspan="2">
+        <tr class="user-answer-row" data-ok="${r.correct ? 1 : 0}">
+            <td class="question-num ${cls}" rowspan="2">
                 <div class="question-num-inner">
                     <span class="num-top">${i + 1}.</span>${srcHtml}
                 </div>
@@ -126,11 +144,18 @@ function buildResultRow(r, i) {
             <td class="pos-cell">${userPosCell}</td>
             <td class="meaning-cell">${userMeaningCell}</td>
         </tr>
-        <tr class="correct-answer-row ${cls}">
+        <tr class="correct-answer-row ${cls}" data-ok="${r.correct ? 1 : 0}">
             <td class="word-cell"><span class="word-display">${h(q.word)}</span></td>
             <td class="pos-cell"><div class="answer-display">${posSpans(q.pos)}</div></td>
             <td class="meaning-cell"><div class="answer-display">${meaningSpans(q.meaning)}</div></td>
         </tr>`;
+}
+
+/** 切換「全部 / 只看錯題」 */
+function setResultFilter(onlyWrong) {
+    document.getElementById('resultTable').classList.toggle('only-wrong', onlyWrong);
+    document.getElementById('filterAll').classList.toggle('active', !onlyWrong);
+    document.getElementById('filterWrong').classList.toggle('active', onlyWrong);
 }
 
 // ════════════════════════════════════════════════════════════════════

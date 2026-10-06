@@ -92,9 +92,9 @@ function buildResultRow(r, i) {
     const q   = r.question;
     const cls = r.correct ? 'correct' : 'incorrect';
 
-    const srcParts = (q._sourceResult || q._source || '').split(' ');
-    const srcHtml  = srcParts[0]
-        ? `<span class="num-bottom">${h(srcParts[0])}${srcParts[1] ? '<br>' + h(srcParts[1]) : ''}</span>`
+    const sp      = getSourceParts(q, true);
+    const srcHtml = (sp.vol || sp.lesson)
+        ? `<span class="num-bottom">${sp.vol ? `<span class="src-vol">${h(sp.vol)}</span>` : ''}${sp.lesson ? `<span class="src-lesson">${h(sp.lesson)}</span>` : ''}</span>`
         : '';
 
     const posSpans = str => str.split('&').map((p, j) =>
@@ -153,9 +153,12 @@ function buildResultRow(r, i) {
 
 /** 切換「全部 / 只看錯題」 */
 function setResultFilter(onlyWrong) {
-    document.getElementById('resultTable').classList.toggle('only-wrong', onlyWrong);
+    // 先更新按鈕顏色，等瀏覽器把它畫出來之後再切換（可能很長的）表格，按鈕才不會被表格重排拖慢
     document.getElementById('filterAll').classList.toggle('active', !onlyWrong);
     document.getElementById('filterWrong').classList.toggle('active', onlyWrong);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById('resultTable').classList.toggle('only-wrong', onlyWrong);
+    }));
 }
 
 // ════════════════════════════════════════════════════════════════════

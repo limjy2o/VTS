@@ -169,7 +169,17 @@ const MONTH_MAP = {
     '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12,
 };
 
-function parseTxt(text) {
+/**
+ * 「原有」會直接當作來源標題顯示的冊次格式：x月雜誌、x-x、單獨的 Levelx。
+ * 其他任何標題（或檔案沒有標題）一律改顯示檔名。
+ */
+function isKnownVolume(v) {
+    return /^(\d+|[一二三四五六七八九十]+)\s*月雜誌/.test(v)   // x月雜誌
+        || /^\d+\s*[-–—]\s*\d+(?!\d)/.test(v)               // x-x
+        || /^Level\s*\d+\s*$/i.test(v);                        // 單獨的 Levelx
+}
+
+function parseTxt(text, bankName = '') {
     const lines     = text.split(/\r?\n/);
     const questions = [];
     let volume = '', lesson = '', isMagazine = false, magMonth = '';
@@ -184,13 +194,18 @@ function parseTxt(text) {
         const parts = line.split('\t');
 
         if (parts.length >= 3 && parts[0].trim() && parts[2].trim()) {
-            const src = (volume + (lesson ? ' ' + lesson : '')).trim();
-            const srcResult = isMagazine && magMonth
-                ? (magMonth + (lesson ? ' ' + lesson : '')).trim()
-                : src;
+            // 顯示用的冊次：原有格式沿用標題，其餘一律顯示檔名
+            const volLabel = (volume && isKnownVolume(volume)) ? volume : bankName;
+            const resVol   = (isMagazine && magMonth) ? magMonth : volLabel;
+            const tail     = lesson ? ' ' + lesson : '';
             questions.push({
                 word: parts[0].trim(), pos: parts[1].trim(), meaning: parts[2].trim(),
-                _source: src, _sourceResult: srcResult,
+                _source:       (volLabel + tail).trim(),
+                _sourceResult: (resVol + tail).trim(),
+                // 冊次 / 課次分開存放：長檔名不會把課次吃掉；
+                // _vol / _lesson 是檔案裡的原始標題，匯出錯題時用來還原格式
+                _srcVol: volLabel, _resVol: resVol,
+                _vol: volume, _lesson: lesson,
             });
             prevWasHeader = false;
             continue;
@@ -237,7 +252,7 @@ async function uploadBanks(event) {
     for (const file of files) {
         const text = await file.text();
         const name = file.name.replace(/\.txt$/i, '');
-        const qs   = parseTxt(text);
+        const qs   = parseTxt(text, name);
         // 標記原始題庫名稱與原始順序，供之後「匯出錯題」功能還原用
         qs.forEach((q, i) => { q._bank = name; q._idx = i; });
         if (qs.length > 0) { STATE.banks[name] = qs; loaded++; }

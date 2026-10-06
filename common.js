@@ -35,6 +35,38 @@ function setsEqual(a, b) {
     return a.size === b.size && [...a].every(x => b.has(x));
 }
 
+// ── 題目來源（冊次 / 課次）──
+
+/** 把舊格式的來源字串（"冊次 課次"）拆成 { vol, lesson }；僅供沒有結構化欄位的舊資料使用 */
+function splitSourceLabel(label) {
+    const s = (label || '').trim();
+    if (!s) return { vol: '', lesson: '' };
+    const tokens = s.split(/\s+/);
+    // 從第 2 個詞開始找 L1 / W2 這類課次，找到就把它之後全部當課次（冊次名稱含空格也不會被切錯）
+    const idx = tokens.findIndex((t, i) => i > 0 && /^(L\d+|W\d+)/.test(t));
+    if (idx > 0) return { vol: tokens.slice(0, idx).join(' '), lesson: tokens.slice(idx).join(' ') };
+    if (tokens.length > 1) return { vol: tokens[0], lesson: tokens.slice(1).join(' ') };
+    return { vol: s, lesson: '' };
+}
+
+/** 課次只保留 Lx / Wx 的部分（例如 "L1 補充" → "L1"）；沒有 Lx / Wx 就維持原樣 */
+function shortLesson(lesson) {
+    const m = (lesson || '').match(/(?<![A-Za-z])[LW]\d+(?![A-Za-z0-9])/);
+    return m ? m[0] : (lesson || '');
+}
+
+/** 取得題目來源兩段文字 { vol, lesson }；forResult=true 時用結果頁版本（雜誌顯示月份） */
+function getSourceParts(q, forResult) {
+    if (q._srcVol !== undefined) {
+        return {
+            vol:    (forResult && q._resVol !== undefined) ? q._resVol : q._srcVol,
+            lesson: shortLesson(q._lesson),
+        };
+    }
+    const p = splitSourceLabel((forResult && q._sourceResult) || q._source);
+    return { vol: p.vol, lesson: shortLesson(p.lesson) };
+}
+
 // ── 今日完成題數統計（localStorage）──
 const DAILY_STATS_KEY = 'vts_daily_stats';
 
@@ -214,10 +246,17 @@ function buildWrongAnswersText(questions) {
 
         let lastVolume = null, lastLesson = null;
         qs.forEach(q => {
-            const src   = (q._source || '').trim();
-            const parts = src ? src.split(' ') : [];
-            const volume = parts[0] || '';
-            const lesson = parts.length > 1 ? parts.slice(1).join(' ') : '';
+            // 優先使用檔案中的原始標題（_vol / _lesson）；舊資料沒有這兩個欄位時，退回用 _source 拆解
+            let volume, lesson;
+            if (q._vol !== undefined) {
+                volume = (q._vol || '').trim();
+                lesson = (q._lesson || '').trim();
+            } else {
+                const src   = (q._source || '').trim();
+                const parts = src ? src.split(' ') : [];
+                volume = parts[0] || '';
+                lesson = parts.length > 1 ? parts.slice(1).join(' ') : '';
+            }
 
             // 還原大分類（volume）/ 偏旁課別（lesson）標頭行，維持與原題庫相同的格式
             if (volume && volume !== lastVolume) {

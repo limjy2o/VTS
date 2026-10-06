@@ -64,8 +64,10 @@ function updateQuizProgress() {
 document.getElementById('quizBody').addEventListener('input', updateQuizProgress);
 
 function buildQuestionCard(q, i) {
-    const srcLabel = (q._source || '').trim();
-    const srcHtml  = srcLabel ? `<span class="question-source">${h(srcLabel)}</span>` : '';
+    const sp      = getSourceParts(q, false);
+    const srcHtml = (sp.vol || sp.lesson)
+        ? `<span class="question-source">${sp.vol ? `<span class="src-vol">${h(sp.vol)}</span>` : ''}${sp.lesson ? `<span class="src-lesson">${h(sp.lesson)}</span>` : ''}</span>`
+        : '';
 
     if (q.mode === 'A') {
         const posList    = q.pos.split('&');

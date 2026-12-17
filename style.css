@@ -459,6 +459,23 @@ button, label, .bank-check { touch-action: manipulation; -webkit-tap-highlight-c
     border: 1px solid var(--border);
 }
 
+/* ── 發音按鈕（測驗頁 mode A 與結果頁的正確答案列）──────────── */
+.word-with-speak { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.speak-btn {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    cursor: pointer;
+}
+.speak-btn:hover, .speak-btn:active { background: var(--hover); }
+
 /* ── 按下即時回饋（按下當下就變色，不等放開）──────────────── */
 .btn:active, .theme-toggle:active, .seg-btn:active, .bank-item:active { background: var(--hover); }
 .btn-primary:active, .btn-large:active { background: var(--text); opacity: 0.7; }

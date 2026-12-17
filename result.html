@@ -48,6 +48,7 @@
 </div>
 
 <script src="common.js"></script>
+<script src="tts.js"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════
 // 讀取測驗結果（由 quiz.html 透過 sessionStorage 傳入）
@@ -145,7 +146,7 @@ function buildResultRow(r, i) {
             <td class="meaning-cell">${userMeaningCell}</td>
         </tr>
         <tr class="correct-answer-row ${cls}" data-ok="${r.correct ? 1 : 0}">
-            <td class="word-cell"><span class="word-display">${h(q.word)}</span></td>
+            <td class="word-cell"><span class="word-with-speak"><span class="word-display">${h(q.word)}</span>${speakBtnHtml(q.word)}</span></td>
             <td class="pos-cell"><div class="answer-display">${posSpans(q.pos)}</div></td>
             <td class="meaning-cell"><div class="answer-display">${meaningSpans(q.meaning)}</div></td>
         </tr>`;

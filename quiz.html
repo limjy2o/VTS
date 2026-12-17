@@ -23,6 +23,7 @@
 </div>
 
 <script src="common.js"></script>
+<script src="tts.js"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════
 // 讀取測驗資料（由 index.html 透過 sessionStorage 傳入）
@@ -98,7 +99,7 @@ function buildQuestionCard(q, i) {
             <div class="question-content">
                 <div class="field-group">
                     <div class="field-label">單字</div>
-                    <div class="field-content"><span class="word-display">${h(q.word)}</span></div>
+                    <div class="field-content"><span class="word-with-speak"><span class="word-display">${h(q.word)}</span>${speakBtnHtml(q.word)}</span></div>
                 </div>
                 <div class="field-group">
                     <div class="field-label">詞性</div>

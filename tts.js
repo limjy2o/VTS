@@ -45,20 +45,22 @@ function speakSys(text) {
   } catch (e) {}
 }
 // ----- 預錄音檔（Kokoro af_heart）：音檔放在 audio/ 資料夾，依單字查表播放；查不到才用系統語音 -----
-const AUD = { idx: null, loading: null, packs: {}, bufs: {}, ac: null, cur: null, tok: 0 };
+// 用 <audio> 元素播放（不用 Web Audio）：iPhone 的 Web Audio 有時會「有播放狀態但完全沒聲音」，<audio> 比較穩
+const AUD = { idx: null, loading: null, packs: {}, urls: {}, el: null, tok: 0, primed: false };
+const AUD_SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 const audKey = (t) => cleanSpeech(t).toLowerCase();
-function audCtx() {
-  try {
-    if (!AUD.ac) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      AUD.ac = new AC();
-      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    }
-    if (AUD.ac.state !== 'running') AUD.ac.resume();
-    if (!AUD.unlocked) { const b = AUD.ac.createBuffer(1, 1, 22050), n = AUD.ac.createBufferSource(); n.buffer = b; n.connect(AUD.ac.destination); n.start(0); AUD.unlocked = true; }
-    return AUD.ac;
-  } catch (e) { return null; }
+function audEl() {
+  if (!AUD.el) { const a = new Audio(); a.preload = 'auto'; a.setAttribute('playsinline', ''); AUD.el = a; }
+  return AUD.el;
+}
+// 第一次點擊時，在「點擊的同一個動作裡」先讓播放器播一小段靜音把它解鎖；
+// 之後非同步載入音檔再換成真正的聲音，iOS 才會放行
+function audPrime() {
+  const a = audEl();
+  if (AUD.primed) return a;
+  AUD.primed = true;
+  try { a.src = AUD_SILENT; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  return a;
 }
 function audLoadIndex() {
   if (!AUD.loading) AUD.loading = fetch('audio/index.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((j) => { AUD.idx = j; return j; }).catch(() => { AUD.idx = {}; return AUD.idx; });
@@ -68,38 +70,42 @@ function audPack(n) {
   if (!AUD.packs[n]) AUD.packs[n] = fetch('audio/pack' + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).catch((e) => { delete AUD.packs[n]; throw e; });
   return AUD.packs[n];
 }
-function audStop() { try { if (AUD.cur) { AUD.cur.onended = null; AUD.cur.stop(); } } catch (e) {} AUD.cur = null; }
+function audStop() { try { if (AUD.el) AUD.el.pause(); } catch (e) {} }
+async function audUrl(key) {
+  if (AUD.urls[key]) return AUD.urls[key];
+  const hit = (AUD.idx || {})[key];
+  if (!hit) return null;
+  const bytes = (await audPack(hit[0])).slice(hit[1], hit[1] + hit[2]);   // 每個單字本身就是一段完整的 mp3
+  return (AUD.urls[key] = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })));
+}
 async function audPlay(key, tok) {
-  const ac = AUD.ac;
-  if (!ac) return false;
-  let buf = AUD.bufs[key];
-  if (!buf) {
-    const hit = (AUD.idx || {})[key];
-    if (!hit) return false;
-    const bytes = (await audPack(hit[0])).slice(hit[1], hit[1] + hit[2]);
-    buf = await new Promise((ok, no) => { const p = ac.decodeAudioData(bytes, ok, no); if (p && p.catch) p.catch(no); });
-    AUD.bufs[key] = buf;
-  }
+  const url = await audUrl(key);
+  if (!url) return false;
   if (tok !== AUD.tok) return true;
-  audStop();
-  const src = ac.createBufferSource();
-  src.buffer = buf; src.connect(ac.destination); src.start(0);
-  AUD.cur = src;
+  const a = audEl();
+  try {
+    a.pause();
+    a.src = url;
+    a.currentTime = 0;
+    await a.play();
+  } catch (e) {
+    if (tok !== AUD.tok || (e && e.name === 'AbortError')) return true;   // 被下一次點擊取代，不是錯誤
+    throw e;
+  }
   return true;
 }
 function speak(text) {
   const key = audKey(text);
   if (!key) return;
   const tok = ++AUD.tok;
+  try { if (TTS_OK && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
   if (TS.src !== 'sys') {
-    try { if (TTS_OK && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
     audStop();
-    if (audCtx()) {
-      // 索引已載入且沒有這個字 → 直接用系統語音（維持在點擊的同一個動作裡才會發聲）
-      if (AUD.idx && !AUD.idx[key]) return speakSys(text);
-      audLoadIndex().then(() => audPlay(key, tok)).then((ok) => { if (!ok && tok === AUD.tok) speakSys(text); }).catch(() => { if (tok === AUD.tok) speakSys(text); });
-      return;
-    }
+    audPrime();
+    // 索引已載入且沒有這個字 → 直接用系統語音（維持在點擊的同一個動作裡才會發聲）
+    if (AUD.idx && !AUD.idx[key]) return speakSys(text);
+    audLoadIndex().then(() => audPlay(key, tok)).then((ok) => { if (!ok && tok === AUD.tok) speakSys(text); }).catch(() => { if (tok === AUD.tok) speakSys(text); });
+    return;
   }
   speakSys(text);
 }
